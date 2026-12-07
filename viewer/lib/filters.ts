@@ -79,6 +79,16 @@ export function filtersToQuery(f: Filters): string {
   return p.toString();
 }
 
+/** The region a district belongs to: "서울 강남구" -> "서울". */
+export function regionOf(district: string): string {
+  return district.split(" ", 1)[0];
+}
+
+/** The chosen districts that still belong to a chosen region. */
+export function districtsWithin(regions: string[], districts: string[]): string[] {
+  return districts.filter((d) => regions.includes(regionOf(d)));
+}
+
 /** The arguments of public.search_jobs. */
 export function searchArgs(f: Filters, size: number) {
   return {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { filtersToQuery, NO_FILTERS, parseFilters, searchArgs } from "./filters.ts";
+import { districtsWithin, filtersToQuery, NO_FILTERS, parseFilters, regionOf, searchArgs } from "./filters.ts";
 
 test("no conditions make an empty query and back", () => {
   assert.equal(filtersToQuery(NO_FILTERS), "");
@@ -50,4 +50,12 @@ test("empty conditions reach the database as null, and zero years stays zero", (
   assert.equal(args.p_no_steps, null);
   assert.equal(args.p_size, 50);
   assert.equal(searchArgs({ ...NO_FILTERS, years: "0" }, 50).p_years, 0);
+});
+
+test("districts stay chosen only while their region is", () => {
+  assert.equal(regionOf("경기 성남시"), "경기");
+  const districts = ["서울 강남구", "경기 성남시", "서울 마포구"];
+  assert.deepEqual(districtsWithin(["서울", "경기"], districts), districts);
+  assert.deepEqual(districtsWithin(["서울"], districts), ["서울 강남구", "서울 마포구"]);
+  assert.deepEqual(districtsWithin([], districts), []);
 });

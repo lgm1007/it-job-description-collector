@@ -80,6 +80,23 @@ def test_region_district_career_source_filters(pg, load):
     assert call(pg, regions=[], districts=[], sources=[])["total"] == 4  # empty means no filter
 
 
+def test_districts_narrow_only_their_own_region(pg, load):
+    load(
+        make_posting("gangnam", locations=["서울 강남구"]),
+        make_posting("mapo", locations=["서울 마포구"]),
+        make_posting("pangyo", locations=["경기 성남시 분당구"]),
+        make_posting("suwon", locations=["경기 수원시"]),
+        make_posting("busan", locations=["부산 해운대구"]),
+        make_posting("two", locations=["서울 마포구", "경기 수원시"]),
+    )
+    # 서울 narrowed to 강남구; 경기 has no district picked, so all of it counts.
+    assert sorted(ids(call(pg, regions=["서울", "경기"], districts=["서울 강남구"]))) == ["gangnam", "pangyo", "suwon", "two"]
+    assert sorted(ids(call(pg, regions=["서울", "경기"], districts=["서울 강남구", "경기 성남시"]))) == ["gangnam", "pangyo"]
+    assert sorted(ids(call(pg, regions=["서울", "경기"]))) == ["gangnam", "mapo", "pangyo", "suwon", "two"]
+    # One region, as before.
+    assert sorted(ids(call(pg, regions=["서울"], districts=["서울 마포구"]))) == ["mapo", "two"]
+
+
 def test_stack_filter_matches_any_chosen_stack(pg, load):
     load(
         make_posting("kotlin", skills=["kotlin", "Spring Boot"]),

@@ -16,7 +16,9 @@ export default function QueryEcho({ filters: f }: { filters: Filters }) {
   if (f.steps.length || f.noSteps.length)
     parts.push(["step", [...f.steps.map(stepLabel), ...f.noSteps.map((s) => `!${stepLabel(s)}`)].join(",")]);
   if (f.region.length) parts.push(["region", f.region.join(",")]);
-  if (f.district.length) parts.push(["district", f.district.map((d) => d.split(" ")[1]).join(",")]);
+  // With several regions, '중구' alone wouldn't say which one.
+  if (f.district.length)
+    parts.push(["district", f.district.map((d) => (f.region.length > 1 ? d : d.split(" ")[1])).join(",")]);
   if (f.source.length) parts.push(["site", f.source.join(",")]);
   if (f.days) parts.push(["since", `${f.days}d`]);
   if (f.sort !== "latest") parts.push(["sort", f.sort]);

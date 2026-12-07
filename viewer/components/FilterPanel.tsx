@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import type { Filters } from "@/lib/filters";
+import { districtsWithin, type Filters } from "@/lib/filters";
 import { REGION_ORDER, SOURCES, STEPS, toggled } from "@/lib/format";
 import type { Facet, Meta } from "@/lib/types";
 
@@ -112,8 +112,11 @@ export default function FilterPanel(props: {
     return i < 0 ? 99 : i;
   };
   const regions = [...(meta?.regions ?? [])].sort((a, b) => rank(a.name) - rank(b.name));
-  const singleRegion = filters.region.length === 1 ? filters.region[0] : null;
-  const districts = (singleRegion && meta?.districts[singleRegion]) || [];
+  // Each chosen region gets its own row of districts, in the order the regions are shown.
+  const chosenRegions = regions.map((r) => r.name).filter((name) => filters.region.includes(name));
+  const districtGroups = chosenRegions
+    .map((name) => ({ region: name, districts: meta?.districts[name] ?? [] }))
+    .filter((g) => g.districts.length > 0);
   const allSources = SOURCES.map((s) => s.key);
   const activeSources = filters.source.length ? filters.source : allSources;
 
@@ -234,25 +237,26 @@ export default function FilterPanel(props: {
               pressed={filters.region.includes(r.name)}
               onClick={() => {
                 const region = toggled(filters.region, r.name);
-                const district = filters.district.filter((d) => region.length === 1 && d.startsWith(`${region[0]} `));
-                onChange({ region, district });
+                onChange({ region, district: districtsWithin(region, filters.district) });
               }}
             />
           ))}
         </div>
-        {districts.length > 0 && (
-          <div className="tokens districts">
-            {districts.slice(0, MAX_DISTRICTS).map((d) => (
+        {districtGroups.map((g) => (
+          <div key={g.region} className="tokens districts" role="group" aria-label={`${g.region} 세부 지역`}>
+            {chosenRegions.length > 1 && <span className="district-of">{g.region}</span>}
+            {g.districts.slice(0, MAX_DISTRICTS).map((d) => (
               <Token
                 key={d.name}
-                label={d.name.slice((singleRegion as string).length + 1)}
+                label={d.name.slice(g.region.length + 1)}
                 count={d.count}
                 pressed={filters.district.includes(d.name)}
                 onClick={() => onChange({ district: toggled(filters.district, d.name) })}
               />
             ))}
           </div>
-        )}
+        ))}
+        <p className="hint">여러 곳을 고를 수 있고, 고른 시/도마다 구·시로 좁힐 수 있습니다. 구·시를 고르지 않은 시/도는 전체에서 찾습니다.</p>
       </section>
 
       <section>
