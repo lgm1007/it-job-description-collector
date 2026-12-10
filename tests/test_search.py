@@ -128,6 +128,24 @@ def test_hiring_step_filters_leave_out_unknown_processes(pg, load):
     assert m["process"] == {"known": 3, "steps": {"coding": 1, "interview1": 2, "interview2": 1}}
 
 
+def test_hiring_step_filters_take_in_unknown_processes_when_asked(pg, load):
+    load(
+        make_posting("coding", description="[채용절차]\n서류 ＞ 코딩테스트 ＞ 1차 면접 ＞ 2차 면접"),
+        make_posting("plain", description="[채용절차]\n서류 ＞ 1차 면접 ＞ 최종합격"),
+        make_posting("none", description="[채용절차]\n서류전형 ＞ 최종합격"),
+        make_posting("unknown"),
+    )
+    assert ids(call(pg, unknown_steps=["coding"])) == ["unknown"]
+    assert sorted(ids(call(pg, no_steps=["coding"], unknown_steps=["coding"]))) == ["none", "plain", "unknown"]
+    assert sorted(ids(call(pg, steps=["coding"], unknown_steps=["coding"]))) == ["coding", "unknown"]
+    assert sorted(ids(call(pg, steps=["coding"], no_steps=["coding"]))) == ["coding", "none", "plain"]  # known
+    assert call(pg, steps=["coding"], no_steps=["coding"], unknown_steps=["coding"])["total"] == 4
+    # Every chosen step, each in one of its outcomes: 1차면접 있음·모름, 코딩테스트 없음·모름.
+    both = call(pg, steps=["interview1"], no_steps=["coding"], unknown_steps=["interview1", "coding"])
+    assert sorted(ids(both)) == ["plain", "unknown"]
+    assert call(pg, steps=["interview1"], unknown_steps=["coding"])["total"] == 0  # known, and not
+
+
 def test_days_filter_and_sorting(pg, load):
     load(
         make_posting("old", posted_at="2026-10-01", deadline="2026-11-05"),

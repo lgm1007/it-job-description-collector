@@ -10,8 +10,11 @@ export type Filters = {
   source: string[]; // empty means all
   days: string; // "" means any
   stack: string[]; // any of these
-  steps: string[]; // hiring steps the process must include
-  noSteps: string[]; // hiring steps it must not include (so its process must be known)
+  // Hiring steps, each narrowed to the outcomes chosen for it (see stepOutcomes): the process includes
+  // the step (steps), is known and lacks it (noSteps), or isn't described at all (unknownSteps).
+  steps: string[];
+  noSteps: string[];
+  unknownSteps: string[];
   sort: "latest" | "deadline";
   dedupe: boolean;
   page: number;
@@ -29,6 +32,7 @@ export const NO_FILTERS: Filters = {
   stack: [],
   steps: [],
   noSteps: [],
+  unknownSteps: [],
   sort: "latest",
   dedupe: true,
   page: 1,
@@ -42,6 +46,10 @@ export function parseFilters(search: string): Filters {
       .map((s) => s.trim())
       .filter(Boolean);
   const steps = list("step");
+  const noSteps = list("no_step");
+  const unknownSteps = list("unknown_step");
+  // A step with every outcome chosen narrows nothing.
+  const narrows = (s: string) => !(steps.includes(s) && noSteps.includes(s) && unknownSteps.includes(s));
   return {
     q: p.get("q") ?? "",
     exclude: p.get("exclude") ?? "",
@@ -52,8 +60,9 @@ export function parseFilters(search: string): Filters {
     source: list("source"),
     days: p.get("days") ?? "",
     stack: list("stack"),
-    steps,
-    noSteps: list("no_step").filter((s) => !steps.includes(s)),
+    steps: steps.filter(narrows),
+    noSteps: noSteps.filter(narrows),
+    unknownSteps: unknownSteps.filter(narrows),
     sort: p.get("sort") === "deadline" ? "deadline" : "latest",
     dedupe: p.get("dedupe") !== "0",
     page: Math.max(1, parseInt(p.get("page") ?? "1", 10) || 1),
@@ -73,6 +82,7 @@ export function filtersToQuery(f: Filters): string {
   if (f.stack.length) p.set("stack", f.stack.join(","));
   if (f.steps.length) p.set("step", f.steps.join(","));
   if (f.noSteps.length) p.set("no_step", f.noSteps.join(","));
+  if (f.unknownSteps.length) p.set("unknown_step", f.unknownSteps.join(","));
   if (f.sort !== "latest") p.set("sort", f.sort);
   if (!f.dedupe) p.set("dedupe", "0");
   if (f.page > 1) p.set("page", String(f.page));
@@ -89,6 +99,29 @@ export function districtsWithin(regions: string[], districts: string[]): string[
   return districts.filter((d) => regions.includes(regionOf(d)));
 }
 
+export type StepOutcome = "has" | "lacks" | "unknown";
+type StepLists = Pick<Filters, "steps" | "noSteps" | "unknownSteps">;
+const OUTCOME_LISTS = { has: "steps", lacks: "noSteps", unknown: "unknownSteps" } as const;
+const OUTCOMES = Object.keys(OUTCOME_LISTS) as StepOutcome[];
+
+/** The outcomes chosen for a hiring step: a posting passes when it has one of them. None: every posting. */
+export function stepOutcomes(f: StepLists, key: string): StepOutcome[] {
+  return OUTCOMES.filter((o) => f[OUTCOME_LISTS[o]].includes(key));
+}
+
+/** Chooses or unchooses one outcome of a step; null unchooses them all. All three count as none. */
+export function toggleStepOutcome(f: StepLists, key: string, outcome: StepOutcome | null): StepLists {
+  const chosen = new Set(outcome === null ? [] : stepOutcomes(f, key));
+  if (outcome !== null && !chosen.delete(outcome)) chosen.add(outcome);
+  if (chosen.size === OUTCOMES.length) chosen.clear();
+  const list = (o: StepOutcome) => {
+    const now = f[OUTCOME_LISTS[o]];
+    if (!chosen.has(o)) return now.filter((k) => k !== key);
+    return now.includes(key) ? now : [...now, key];
+  };
+  return { steps: list("has"), noSteps: list("lacks"), unknownSteps: list("unknown") };
+}
+
 /** The arguments of public.search_jobs. */
 export function searchArgs(f: Filters, size: number) {
   return {
@@ -103,6 +136,7 @@ export function searchArgs(f: Filters, size: number) {
     p_stacks: f.stack.length ? f.stack : null,
     p_steps: f.steps.length ? f.steps : null,
     p_no_steps: f.noSteps.length ? f.noSteps : null,
+    p_unknown_steps: f.unknownSteps.length ? f.unknownSteps : null,
     p_sort: f.sort,
     p_dedupe: f.dedupe,
     p_page: f.page,

@@ -2,8 +2,10 @@
 
 import { Fragment } from "react";
 
-import type { Filters } from "@/lib/filters";
-import { stepLabel } from "@/lib/format";
+import { type Filters, type StepOutcome, stepOutcomes } from "@/lib/filters";
+import { STEPS, stepLabel } from "@/lib/format";
+
+const STEP_MARKS: Record<StepOutcome, string> = { has: "", lacks: "!", unknown: "?" };
 
 /** The current conditions, written out like a command. */
 export default function QueryEcho({ filters: f }: { filters: Filters }) {
@@ -13,8 +15,12 @@ export default function QueryEcho({ filters: f }: { filters: Filters }) {
   if (f.titleOnly) parts.push(["in", "title"]);
   if (f.stack.length) parts.push(["stack", f.stack.join(",")]);
   if (f.years !== "") parts.push(["exp", f.years === "0" ? "신입" : `${f.years}y`]);
-  if (f.steps.length || f.noSteps.length)
-    parts.push(["step", [...f.steps.map(stepLabel), ...f.noSteps.map((s) => `!${stepLabel(s)}`)].join(",")]);
+  // '1차면접,!코딩테스트|?코딩테스트': every step, each in one of its chosen outcomes.
+  const stepKeys = new Set([...STEPS.map((s) => s.key), ...f.steps, ...f.noSteps, ...f.unknownSteps]);
+  const steps = [...stepKeys]
+    .map((key) => stepOutcomes(f, key).map((o) => STEP_MARKS[o] + stepLabel(key)).join("|"))
+    .filter(Boolean);
+  if (steps.length) parts.push(["step", steps.join(",")]);
   if (f.region.length) parts.push(["region", f.region.join(",")]);
   // With several regions, '중구' alone wouldn't say which one.
   if (f.district.length)

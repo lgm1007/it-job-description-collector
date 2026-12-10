@@ -127,9 +127,12 @@ kbd {
 .years .tok { padding: 2px 0; text-align: center; }
 .tokens .more { padding: 1px 4px; }
 
-.steps { display: grid; gap: 4px; }
-.step { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.step .name { color: var(--muted); }
+/* Names as wide as the longest; the four choices share the rest of the row. */
+.steps { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 8px; }
+.step { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.step .name { color: var(--muted); white-space: nowrap; }
+.step .seg { display: flex; }
+.step .seg button { flex: 1; padding-left: 0; padding-right: 0; white-space: nowrap; }
 
 .sources { display: grid; gap: 3px; }
 .sources .flag { margin: 0; display: grid; grid-template-columns: 3ch 9ch 1fr auto; gap: 6px; width: 100%; }

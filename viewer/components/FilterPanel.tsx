@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { districtsWithin, type Filters } from "@/lib/filters";
+import { districtsWithin, type Filters, type StepOutcome, stepOutcomes, toggleStepOutcome } from "@/lib/filters";
 import { REGION_ORDER, SOURCES, STEPS, toggled } from "@/lib/format";
 import type { Facet, Meta } from "@/lib/types";
 
@@ -22,10 +22,10 @@ const DAYS: [string, string][] = [
 ];
 const MAX_DISTRICTS = 40;
 const MAX_STACKS = 24; // the rest behind "더 보기"
-const STEP_STATES: ["" | "has" | "lacks", string][] = [
-  ["", "전체"],
+const STEP_OUTCOMES: [StepOutcome, string][] = [
   ["has", "있음"],
   ["lacks", "없음"],
+  ["unknown", "모름"],
 ];
 const DEBOUNCE_MS = 350;
 
@@ -99,13 +99,8 @@ export default function FilterPanel(props: {
     : [...stacks.slice(0, MAX_STACKS), ...stacks.slice(MAX_STACKS).filter((s) => filters.stack.includes(s.name))];
   const goneStacks = filters.stack.filter((name) => !stacks.some((s) => s.name === name));
 
-  const stepState = (key: string) => (filters.steps.includes(key) ? "has" : filters.noSteps.includes(key) ? "lacks" : "");
-  const setStep = (key: string, state: string) => {
-    const keys = (list: string[], want: string) =>
-      STEPS.map((s) => s.key).filter((k) => (k === key ? state === want : list.includes(k)));
-    onChange({ steps: keys(filters.steps, "has"), noSteps: keys(filters.noSteps, "lacks") });
-  };
   const known = meta?.process?.known ?? 0;
+  const unknown = Math.max((meta?.total ?? 0) - known, 0);
 
   const rank = (name: string) => {
     const i = REGION_ORDER.indexOf(name);
@@ -188,24 +183,29 @@ export default function FilterPanel(props: {
       <section>
         <h3>
           채용 절차{" "}
-          <button type="button" className="link" onClick={() => onChange({ steps: [], noSteps: [] })}>
+          <button type="button" className="link" onClick={() => onChange({ steps: [], noSteps: [], unknownSteps: [] })}>
             전체
           </button>
         </h3>
         <div className="steps">
           {STEPS.map((step) => {
             const has = meta?.process?.steps[step.key] ?? 0;
+            const counts: Record<StepOutcome, number> = { has, lacks: known - has, unknown };
+            const chosen = stepOutcomes(filters, step.key);
             return (
               <div key={step.key} className="step" role="group" aria-label={step.label}>
                 <span className="name">{step.label}</span>
                 <div className="seg">
-                  {STEP_STATES.map(([state, label]) => (
+                  <button type="button" aria-pressed={chosen.length === 0} onClick={() => onChange(toggleStepOutcome(filters, step.key, null))}>
+                    전체
+                  </button>
+                  {STEP_OUTCOMES.map(([outcome, label]) => (
                     <button
-                      key={state}
+                      key={outcome}
                       type="button"
-                      aria-pressed={stepState(step.key) === state}
-                      title={state === "has" ? `${has.toLocaleString()}건` : state === "lacks" ? `${(known - has).toLocaleString()}건` : undefined}
-                      onClick={() => setStep(step.key, state)}
+                      aria-pressed={chosen.includes(outcome)}
+                      title={`${counts[outcome].toLocaleString()}건`}
+                      onClick={() => onChange(toggleStepOutcome(filters, step.key, outcome))}
                     >
                       {label}
                     </button>
@@ -216,8 +216,8 @@ export default function FilterPanel(props: {
           })}
         </div>
         <p className="hint">
-          절차가 적힌 공고 {known.toLocaleString()}건 중에서 찾고, &apos;추가될 수 있음&apos;도 있음으로 봅니다. 사람인·잡코리아는 본문이 이미지라
-          대부분 알 수 없습니다.
+          있음·없음·모름을 겹쳐 고르면 그중 하나에 해당하는 공고. 모름은 절차가 적혀 있지 않은 공고 {unknown.toLocaleString()}건이고,
+          사람인·잡코리아는 본문이 이미지라 대부분 여기에 듭니다. &apos;추가될 수 있음&apos;은 있음으로 봅니다.
         </p>
       </section>
 
